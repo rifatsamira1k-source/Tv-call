@@ -108,15 +108,23 @@ class CallService : Service(), BridgeCallbacks {
     // ---------------- ল্যাপটপ ↔ সার্ভিস বার্তা ----------------
     private fun stateJson(v: String, m: String = ""): String = JSONObject().put("t", "state").put("v", v).put("m", m).toString()
     private fun tell(ws: BridgeServer.Ws, v: String, m: String = "") { try { ws.send(stateJson(v, m)) } catch (_: Throwable) { } }
-    private fun tellLaptops(v: String, m: String = "") { try { server?.let { it.sendText(it.laptops, stateJson(v, m)) } } catch (_: Throwable) { } }
+    private fun tellLaptops(v: String, m: String = "") {
+        try {
+            val srv = server
+            if (srv == null) { Diag.log("→ ল্যাপটপ: $v (সার্ভার নেই)"); return }
+            val ok = srv.sendText(srv.laptops, stateJson(v, m))
+            Diag.log("→ ল্যাপটপ: $v (পাঠানো $ok/${srv.laptops.size})")
+        } catch (e: Throwable) { Diag.log("tellLaptops সমস্যা: " + e.javaClass.simpleName + " " + e.message) }
+    }
 
     override fun onText(ws: BridgeServer.Ws, j: JSONObject) {
         try {
             val t = j.optString("t")
-            Diag.log("বার্তা: $t (${ws.role})")
+            if (t != "status") Diag.log("বার্তা: $t (${ws.role})")
             when (t) {
                 "hello" -> if (ws.role == "laptop") tell(ws, if (state == "connected") "connected" else "idle")
                 "ring" -> if (ws.role == "laptop") main.post { ring(ws, j.optString("name", "ল্যাপটপ")) }
+                "status" -> if (ws.role == "laptop") tell(ws, when (state) { "connected" -> "connected"; "ringing", "answering" -> "ringing"; else -> "idle" })
                 "bye" -> if (ws.role == "laptop") main.post { endFromLaptop() }
                 "ready" -> if (ws.role == "tv") main.post { tvReady() }
             }
