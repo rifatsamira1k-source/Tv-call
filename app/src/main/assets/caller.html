@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>টিভি কল</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#0b141a; --sheet:#1f2c34; --ink:#e9edef; --muted:#8696a0; --green:#1fa855; --red:#ea3b3b; --btn:rgba(255,255,255,.16); }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Bengali",system-ui,sans-serif;overflow:hidden;user-select:none}
+  [hidden]{display:none!important}
+  button,select,input{font:inherit;color:inherit}
+
+  #cam{position:fixed;inset:var(--ring,0px);width:calc(100% - 2*var(--ring,0px));height:calc(100% - 2*var(--ring,0px));object-fit:cover;background:#000}
+  #cam.mirror{transform:scaleX(-1)}
+  #cam.contain{object-fit:contain}
+  #camoff{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:20px;color:var(--muted)}
+
+  /* কল শুরুর স্ক্রিন */
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12vh 24px 9vh;text-align:center;
+    background:radial-gradient(120% 80% at 50% 0%,#12262e 0%,var(--bg) 70%)}
+  .avatar{width:132px;height:132px;border-radius:50%;background:#2a3942;display:flex;align-items:center;justify-content:center;margin:0 auto 22px}
+  .avatar svg{width:64px;height:64px;fill:#6b7c85}
+  #start h1{margin:0 0 6px;font-size:30px;font-weight:600}
+  #start p{margin:0;color:var(--muted)}
+  .round{border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .round svg{fill:#fff}
+  #go{width:76px;height:76px;background:var(--green)}
+  #go svg{width:34px;height:34px}
+  #goLabel{margin-top:10px;color:var(--muted);font-size:14px}
+
+  /* কলের ভেতরের UI */
+  #top{position:fixed;top:0;left:0;right:0;padding:18px 20px 40px;text-align:center;background:linear-gradient(#000a,#0000);transition:opacity .2s}
+  #top b{display:block;font-size:19px;font-weight:600}
+  #top span{font-size:14px;color:#dfe5e8}
+  #bottom{position:fixed;left:0;right:0;bottom:0;padding:34px 16px calc(26px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:22px;
+    background:linear-gradient(#0000,#000b);transition:opacity .2s}
+  .ui-hide{opacity:0;pointer-events:none}
+  .ctl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#dfe5e8;background:none;border:0;cursor:pointer}
+  .ctl .round{width:60px;height:60px;background:var(--btn);backdrop-filter:blur(8px)}
+  .ctl .round svg{width:27px;height:27px}
+  .ctl[aria-pressed="true"] .round{background:#fff}
+  .ctl[aria-pressed="true"] .round svg{fill:#111}
+  .ctl.end .round{background:var(--red)}
+  .slash{display:none}
+  .ctl[aria-pressed="true"] .slash{display:block}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* সেটিংস শিট */
+    display:grid;gap:14px;max-width:560px;margin:0 auto;box-shadow:0 -10px 40px #0008}
+
+  #tvbtn{position:absolute;left:14px;top:14px;width:42px;height:42px;background:var(--btn);backdrop-filter:blur(8px)}
+  #tvbtn svg{width:22px;height:22px}
+  #tvpop h3{margin:2px 0 0;font-size:15px;font-weight:600}
+  #tvpop{position:fixed;left:14px;top:66px;width:min(340px,calc(100% - 28px));background:var(--sheet);border-radius:16px;padding:16px;display:grid;gap:10px;box-shadow:0 10px 40px #000a;z-index:4}
+  #tvpop ol{margin:0;padding-left:20px;line-height:1.7;font-size:14px}
+  #tvpop p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+  #tvpop button{background:#2a3942;border:0;border-radius:999px;padding:9px;cursor:pointer}
+  #ended{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12vh 24px 9vh;text-align:center;
+    background:radial-gradient(120% 80% at 50% 0%,#12262e 0%,var(--bg) 70%)}
+  #ended h1{margin:0 0 6px;font-size:30px;font-weight:600}
+  #ended p{margin:0;color:var(--muted);font-size:18px}
+  .endBtns{display:flex;gap:44px}
+  .endBtns div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .endBtns .round{width:68px;height:68px}
+  .endBtns .round svg{width:30px;height:30px}
+  /* ===== নতুন সেটিংস প্যানেল ===== */
+  #sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:620px;max-height:84vh;display:flex;flex-direction:column;z-index:4;
+    background:rgba(27,40,48,.97);backdrop-filter:blur(14px);border-radius:24px 24px 0 0;box-shadow:0 -12px 50px #000a;
+    padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+  #sheet .grab{width:42px;height:4px;border-radius:2px;background:#53656f;margin:0 auto 10px}
+  .sh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sh-head h3{margin:0;font-size:18px;font-weight:600}
+  .sh-actions{display:flex;gap:8px;align-items:center}
+  .pill{background:#2a3942;border:0;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:13px}
+  .xbtn{width:34px;height:34px;border-radius:50%;border:0;background:#2a3942;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .xbtn svg{width:15px;height:15px;fill:var(--ink)}
+  #tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  #tabs button{flex:0 0 auto;background:none;border:0;border-radius:999px;padding:8px 16px;color:var(--muted);cursor:pointer}
+  #tabs button[aria-selected="true"]{background:var(--green);color:#fff}
+  .panes{overflow:auto}
+  .pane{display:grid;gap:12px;padding:2px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#24343d;border-radius:14px;padding:12px 14px;cursor:pointer}
+  .row span{display:grid;gap:2px}
+  .row small{color:var(--muted);font-size:12px}
+  .tg{-webkit-appearance:none;appearance:none;flex:none;width:46px;height:27px;border-radius:14px;background:#4a5a63;position:relative;cursor:pointer;transition:background .15s;margin:0}
+  .tg::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s}
+  .tg:checked{background:var(--green)}
+  .tg:checked::after{transform:translateX(19px)}
+  .rng{display:grid;gap:8px;background:#24343d;border-radius:14px;padding:12px 14px;font-size:14px}
+  .rng input{width:100%;accent-color:var(--green)}
+  .sel{display:grid;gap:6px;color:var(--muted);font-size:13px}
+  .sel select{background:#24343d;border:0;border-radius:12px;padding:12px;color:var(--ink)}
+  .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+  .chip{background:#24343d;border:0;border-radius:14px;padding:11px 8px;cursor:pointer;font-size:14px}
+  .chip[aria-pressed="true"]{background:var(--green);color:#fff}
+  .chip .sw{display:block;height:34px;border-radius:9px;margin:0 0 8px;background:linear-gradient(135deg,#f0c9a8,#d99a7a 55%,#6e8fb0)}
+  .note{color:var(--muted);font-size:12px;line-height:1.6}
+  #tvpop .sel{display:grid;gap:6px;color:var(--muted);font-size:13px}
+  #tvpop input{background:#24343d;border:0;border-radius:10px;padding:10px;color:var(--ink);font:inherit}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ea3b3b;margin-right:8px}
+  .meter{height:8px;background:#1a262d;border-radius:4px;overflow:hidden}
+  .meter i{display:block;height:100%;width:0;background:var(--green)}
+  #idle{position:fixed;inset:0;background:#000;z-index:3;cursor:pointer;display:flex;align-items:flex-end;padding:18px}
+  #idle span{color:#2d3a42;font-size:13px}
+  #msg{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--sheet);border-radius:12px;padding:10px 16px;max-width:90%;display:none;z-index:5;text-align:center}
+</style>
+</head>
+<body>
+
+<video id="cam" autoplay playsinline muted class="mirror" hidden></video>
+<div id="camoff" hidden>ক্যামেরা বন্ধ</div>
+
+<div id="start">
+  <div>
+    <div class="avatar"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-3.6 0-8 1.8-8 5v2h16v-2c0-3.2-4.4-5-8-5z"/></svg></div>
+    <h1>টিভি কল</h1>
+    <p>ক্যামেরা ও মাইক চালু হবে</p>
+  </div>
+  <div>
+    <button class="round" id="go" aria-label="কল শুরু করুন"><svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6a1 1 0 0 0-1 .25l-2.2 2.2a15 15 0 0 1-6.6-6.6l2.2-2.2a1 1 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1 17 17 0 0 0 17 17 1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1z"/></svg></button>
+    <div id="goLabel">কল শুরু করুন</div>
+    <button class="pill" id="tvOpen" style="margin-top:18px">টিভি সংযোগ</button>
+  </div>
+</div>
+
+<div id="top" hidden>
+  <button class="round" id="tvbtn" aria-label="টিভিতে দেখান"><svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button>
+  <b>টিভি কল</b>
+  <span id="timer">00:00</span>
+  <span id="tvBadge" style="display:block;font-size:13px;color:#ffb4a8;margin-top:2px"></span>
+</div>
+
+<div id="bottom" hidden>
+  <button class="ctl" id="mic" aria-pressed="false">
+    <span class="round"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/><path class="slash" d="M3.3 4.7 4.7 3.3l16 16-1.4 1.4z"/></svg></span>মিউট
+  </button>
+  <button class="ctl" id="vid" aria-pressed="false">
+    <span class="round"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/><path class="slash" d="M3.3 4.7 4.7 3.3l16 16-1.4 1.4z"/></svg></span>ক্যামেরা
+  </button>
+  <button class="ctl" id="more">
+    <span class="round"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span>আরও
+  </button>
+  <button class="ctl end" id="end">
+    <span class="round"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.96.96 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.99.99 0 0 1-.56-.9v-3.1A15.9 15.9 0 0 0 12 9z"/></svg></span>শেষ
+  </button>
+</div>
+
+<div id="sheet" hidden role="dialog" aria-label="সেটিংস">
+  <div class="grab"></div>
+  <div class="sh-head">
+    <h3>সেটিংস</h3>
+    <div class="sh-actions">
+      <button class="pill" id="fs">ফুল স্ক্রিন</button>
+      <button class="xbtn" id="close" aria-label="বন্ধ করুন"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg></button>
+    </div>
+  </div>
+  <div id="tabs" role="tablist">
+    <button data-t="voice" aria-selected="true">ভয়েস</button>
+    <button data-t="cam" aria-selected="false">ক্যামেরা</button>
+    <button data-t="light" aria-selected="false">আলো</button>
+    <button data-t="sound" aria-selected="false">শব্দ</button>
+    <button data-t="dev" aria-selected="false">ডিভাইস</button>
+  </div>
+  <div class="panes">
+    <section class="pane" data-p="voice">
+      <div class="chips" id="voices">
+        <button class="chip" data-v="normal" aria-pressed="true">আমার গলা</button>
+        <button class="chip" data-v="female" aria-pressed="false">নারী</button>
+        <button class="chip" data-v="girl" aria-pressed="false">কিশোরী</button>
+        <button class="chip" data-v="child" aria-pressed="false">শিশু</button>
+        <button class="chip" data-v="chip" aria-pressed="false">কার্টুন</button>
+        <button class="chip" data-v="deep" aria-pressed="false">ভারী পুরুষ</button>
+        <button class="chip" data-v="old" aria-pressed="false">বৃদ্ধ</button>
+        <button class="chip" data-v="robot" aria-pressed="false">রোবট</button>
+        <button class="chip" data-v="alien" aria-pressed="false">এলিয়েন</button>
+        <button class="chip" data-v="monster" aria-pressed="false">দানব</button>
+        <button class="chip" data-v="radio" aria-pressed="false">রেডিও</button>
+        <button class="chip" data-v="cave" aria-pressed="false">গুহা</button>
+      </div>
+      <div id="lat2" class="note"></div>
+    </section>
+
+    <section class="pane" data-p="cam" hidden>
+      <div class="chips" id="filters">
+        <button class="chip" data-f="" aria-pressed="true">কোনোটা না</button>
+        <button class="chip" data-f="brightness(1.12) contrast(1.05)" aria-pressed="false">উজ্জ্বল</button>
+        <button class="chip" data-f="blur(0.7px) brightness(1.08) saturate(1.1) contrast(.97)" aria-pressed="false">ত্বক নরম</button>
+        <button class="chip" data-f="sepia(.25) saturate(1.2) hue-rotate(-8deg)" aria-pressed="false">উষ্ণ</button>
+        <button class="chip" data-f="hue-rotate(12deg) saturate(1.05) brightness(1.03)" aria-pressed="false">ঠান্ডা</button>
+        <button class="chip" data-f="saturate(1.6) contrast(1.15)" aria-pressed="false">রঙিন</button>
+        <button class="chip" data-f="grayscale(1) contrast(1.1)" aria-pressed="false">সাদা-কালো</button>
+        <button class="chip" data-f="sepia(.9)" aria-pressed="false">সেপিয়া</button>
+        <button class="chip" data-f="brightness(1.35) contrast(1.1) saturate(.9)" aria-pressed="false">কম আলোয়</button>
+      </div>
+      <label class="row"><span>মিরর<small>নিজের ছবি আয়নার মতো দেখায়</small></span><input id="mir" class="tg" type="checkbox" checked></label>
+      <label class="row"><span>পুরো ছবি দেখান<small>ছবি না কেটে সম্পূর্ণ দেখায়</small></span><input id="fit" class="tg" type="checkbox"></label>
+    </section>
+
+    <section class="pane" data-p="light" hidden>
+      <label class="row"><span>রিং লাইট<small>স্ক্রিনের চারপাশে সাদা আলো, রাতে মুখে আলো ফেলে (শর্টকাট: L)</small></span><input id="ringOn" class="tg" type="checkbox"></label>
+      <label class="rng"><span>বর্ডার কত মোটা</span><input id="ringW" type="range" min="2" max="22" step="1" value="8"></label>
+      <label class="rng"><span>আলোর উজ্জ্বলতা</span><input id="ringB" type="range" min="30" max="100" step="1" value="100"></label>
+      <div class="chips" id="ringC">
+        <button class="chip" data-c="255,255,255" aria-pressed="true">সাদা</button>
+        <button class="chip" data-c="255,230,190" aria-pressed="false">উষ্ণ সাদা</button>
+        <button class="chip" data-c="215,232,255" aria-pressed="false">ঠান্ডা সাদা</button>
+      </div>
+      <div class="note">ল্যাপটপের স্ক্রিন ব্রাইটনেস সর্বোচ্চ রাখুন। এই বর্ডার শুধু আপনার স্ক্রিনে থাকে, টিভিতে যায় না।</div>
+    </section>
+
+    <section class="pane" data-p="sound" hidden>
+      <label class="rng"><span>টিভির কথার ভলিউম</span><input id="gain" type="range" min="0" max="2" step="0.05" value="1"></label>
+      <label class="row"><span>ইকো কমানো<small>টিভির স্পিকারের শব্দ আপনার মাইকে ঢুকলে কাজে লাগে</small></span><input id="ec" class="tg" type="checkbox" checked></label>
+      <label class="row"><span>নয়েজ কমানো<small>পেছনের শব্দ কমায়</small></span><input id="ns" class="tg" type="checkbox" checked></label>
+      <label class="row"><span>অটো ভলিউম<small>সাধারণ কলের মতো স্বাভাবিক ভলিউম</small></span><input id="agc" class="tg" type="checkbox" checked></label>
+      <label class="row"><span>ইকো কন্ট্রোল<small>আপনি কথা বললে টিভির মাইক আস্তে হবে। হেডফোন পরলে বন্ধ রাখুন</small></span><input id="duck" class="tg" type="checkbox" checked></label>
+      <div class="rng"><span>আপনার মাইক</span><div class="meter"><i id="mL"></i></div><span>টিভির মাইক</span><div class="meter"><i id="mT"></i></div></div>
+      <div id="lat2b" class="note">এই তিনটা কল চলাকালীন বদলালে নতুন করে অনুমতি চাইবে না।</div>
+      <div id="lat" class="note"></div>
+    </section>
+
+    <section class="pane" data-p="dev" hidden>
+      <label class="sel">ক্যামেরা <select id="camSel"></select></label>
+      <label class="sel">মাইক <select id="micSel"></select></label>
+    </section>
+  </div>
+</div>
+
+<div id="ended" hidden>
+  <div>
+    <div class="avatar"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-3.6 0-8 1.8-8 5v2h16v-2c0-3.2-4.4-5-8-5z"/></svg></div>
+    <h1>কল শেষ</h1>
+    <p id="endDur">00:00</p>
+    <p id="endReason" style="margin-top:8px;font-size:15px"></p>
+  </div>
+  <div class="endBtns">
+    <div><button class="round" id="again" style="background:var(--green)" aria-label="আবার কল"><svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6a1 1 0 0 0-1 .25l-2.2 2.2a15 15 0 0 1-6.6-6.6l2.2-2.2a1 1 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1 17 17 0 0 0 17 17 1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1z"/></svg></button><span>আবার কল</span></div>
+    <div><button class="round" id="closeEnd" style="background:#37464f" aria-label="বন্ধ করুন"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z" transform="translate(1.4 0)"/></svg></button><span>বন্ধ করুন</span></div>
+  </div>
+</div>
+
+<div id="idle" hidden><span>ক্লিক করুন</span></div>
+
+<div id="tvpop" hidden>
+  <h3>টিভি যুক্ত করুন</h3>
+  <p><span id="tvDot" class="dot"></span><span id="tvStatus">সংযোগ নেই</span></p>
+  <label class="sel">টিভির আইপি (টিভির TV Call অ্যাপে লেখা থাকে)<input id="tvIp" placeholder="যেমন 192.168.0.105" inputmode="decimal"></label>
+  <label class="sel">আপনার নাম (টিভিতে দেখাবে)<input id="callName" value="ল্যাপটপ"></label>
+  <p class="note" id="tvLast" style="margin:0"></p>
+  <div id="tvList" style="display:grid;gap:6px"></div>
+  <button id="tvScan">নেটওয়ার্কে টিভি খুঁজুন</button>
+  <button id="tvConn">সংযোগ করুন</button>
+  <button id="tvclose">বন্ধ করুন</button>
+</div>
+
+<div id="msg" role="alert"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const HIDE_MS = 1500;                       // কন্ট্রোল লুকানোর সময় (১.৫ সেকেন্ড)
+  const cam = $('cam'), top_ = $('top'), bottom = $('bottom'), sheet = $('sheet');
+  let curIp = '', lastRx = 0, nf = 0.01, hang = 0, pollTimer = null, playGain, tvWs = null, tvOk = false, callState = 'idle', streaming = false, vidTimer = null, busyEnc = false, playNext = 0, connectedAt = 0, rsPos = 0;
+  let stream, ctx, gainNode, srcNode, hideTimer, tickTimer, t0, voice='normal', fx=[];
+
+  function say(t){ const m=$('msg'); m.textContent=t; m.style.display='block'; clearTimeout(say.t); say.t=setTimeout(()=>m.style.display='none',6000); }
+
+  const VID = id => ({ deviceId: id?{exact:id}:undefined, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30} });
+  const AUD = id => ({ deviceId: id?{exact:id}:undefined, echoCancellation: $('ec').checked, noiseSuppression: $('ns').checked,
+                       autoGainControl: $('agc').checked, latency:{ideal:0}, channelCount:{ideal:1} });
+
+  async function open(){
+    release();
+    stream = await navigator.mediaDevices.getUserMedia({ video: VID(), audio: AUD() });
+    cam.srcObject = stream; cam.hidden = false;
+    await buildAudio();
+    await fillDevices();
+  }
+
+  // মাইক → (ইফেক্ট) → গেইন → স্পিকার। গেইন ডিফল্ট ১, অতিরিক্ত বুস্ট নেই
+  async function buildAudio(){
+    if (ctx) { try{ctx.close()}catch(e){} }
+    try { ctx = new (window.AudioContext||window.webkitAudioContext)({ latencyHint: 0, sampleRate: 16000 }); }
+    catch(e){ ctx = new (window.AudioContext||window.webkitAudioContext)({ latencyHint: 0 }); }
+    try { srcNode = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())); }
+    catch(e){ try{ctx.close()}catch(_){} ctx = new (window.AudioContext||window.webkitAudioContext)({ latencyHint: 0 });
+              srcNode = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())); }
+    gainNode = ctx.createGain(); gainNode.gain.value = 1;            // টিভিতে যাওয়া কথায় কোনো বুস্ট নেই
+    playGain = ctx.createGain(); playGain.gain.value = parseFloat($('gain').value);
+    playGain.connect(ctx.destination);                                  // টিভির কথা এখান দিয়ে ল্যাপটপের স্পিকারে বাজে
+    const proc = ctx.createScriptProcessor(1024, 1, 1), sink = ctx.createGain(); sink.gain.value = 0;
+    gainNode.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+    proc.onaudioprocess = e => sendMic(e.inputBuffer.getChannelData(0));
+    fx = []; setVoice(voice);
+    await ctx.resume(); playNext = 0; rsPos = 0;
+    const ms = Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000);
+    $('lat').textContent = 'ব্রাউজারের অডিও দেরি: প্রায় ' + ms + ' মিলিসেকেন্ড';
+  }
+
+  // ইকো/নয়েজ/অটো ভলিউম বদলানো: স্ট্রিম না খুলেই, তাই নতুন অনুমতি চায় না
+  async function applyProc(){
+    const t = stream && stream.getAudioTracks()[0]; if(!t) return;
+    try{ await t.applyConstraints({ echoCancellation:$('ec').checked, noiseSuppression:$('ns').checked, autoGainControl:$('agc').checked }); }
+    catch(e){ say('এই সেটিং এখন বদলানো গেল না'); }
+  }
+  async function switchCam(id){
+    const s2 = await navigator.mediaDevices.getUserMedia({ video: VID(id) }), nt = s2.getVideoTracks()[0];
+    nt.enabled = $('vid').getAttribute('aria-pressed')!=='true';
+    stream.getVideoTracks().forEach(t=>{ t.stop(); stream.removeTrack(t); });
+    stream.addTrack(nt); cam.srcObject = new MediaStream([nt]);
+  }
+  async function switchMic(id){
+    const s2 = await navigator.mediaDevices.getUserMedia({ audio: AUD(id) }), nt = s2.getAudioTracks()[0];
+    nt.enabled = $('mic').getAttribute('aria-pressed')!=='true';
+    stream.getAudioTracks().forEach(t=>{ t.stop(); stream.removeTrack(t); });
+    stream.addTrack(nt); await buildAudio();
+  }
+
+  // ভয়েস ইফেক্ট: সাধারণ গলায় কোনো বাড়তি দেরি নেই; পিচ বদলালে প্রায় ৫০–১০০ ms যোগ হয়
+  function clearFx(){ fx.forEach(n=>{ try{n.stop&&n.stop()}catch(e){} try{n.disconnect()}catch(e){} }); fx=[]; try{srcNode.disconnect()}catch(e){} }
+  function pitch(input, mult){      // mult>0 উঁচু, <0 নিচু; আউটপুট নোড ফেরত দেয়
+    const bt=0.1, ft=0.05, sr=ctx.sampleRate, l1=Math.round(bt*sr), l2=Math.round((bt-2*ft)*sr), L=l1+l2, fl=ft*sr;
+    const fb=ctx.createBuffer(1,L,sr), f=fb.getChannelData(0);
+    for(let i=0;i<l1;i++) f[i]= i<fl?Math.sqrt(i/fl): i>=l1-fl?Math.sqrt(1-(i-(l1-fl))/fl):1;
+    const mb=ctx.createBuffer(1,L,sr), m=mb.getChannelData(0);
+    for(let i=0;i<l1;i++) m[i]= mult>0 ? 1-i/l1 : i/l1;
+    const out=ctx.createGain(), t=ctx.currentTime+0.05;
+    [t, t+bt-ft].forEach(st=>{
+      const mod=ctx.createBufferSource(); mod.buffer=mb; mod.loop=true;
+      const mg=ctx.createGain(); mg.gain.value=bt*Math.abs(mult);
+      const dl=ctx.createDelay(1), fd=ctx.createBufferSource(); fd.buffer=fb; fd.loop=true;
+      const mix=ctx.createGain(); mix.gain.value=0;
+      mod.connect(mg); mg.connect(dl.delayTime); fd.connect(mix.gain);
+      input.connect(dl); dl.connect(mix); mix.connect(out);
+      mod.start(st); fd.start(st); fx.push(mod,mg,dl,fd,mix);
+    });
+    fx.push(out); return out;
+  }
+  // p=পিচ, hp/lp=ফিল্টার, eq=[ধরন,ফ্রিকোয়েন্সি,dB], ring=রিং মড, trem=[Hz,গভীরতা], bp=ব্যান্ড, dist=বিকৃতি, echo=প্রতিধ্বনি
+  const V = {
+    female :{p:0.30, hp:150, eq:[['peaking',2800,5],['highshelf',5500,2]]},
+    girl   :{p:0.45, hp:200, eq:[['peaking',3200,5],['highshelf',6000,3]]},
+    child  :{p:0.62, hp:260, eq:[['peaking',3600,4]]},
+    chip   :{p:0.92, hp:300},
+    deep   :{p:-0.28, eq:[['lowshelf',220,6]]},
+    old    :{p:-0.10, lp:3200, trem:[6,0.35]},
+    monster:{p:-0.50, eq:[['lowshelf',250,8]]},
+    alien  :{p:0.20, ring:35},
+    robot  :{ring:55},
+    radio  :{bp:[350,3000], dist:true},
+    cave   :{echo:true}
+  };
+  function setVoice(v){
+    voice=v; document.querySelectorAll('#voices .chip').forEach(c=>c.setAttribute('aria-pressed', c.dataset.v===v));
+    const c=V[v];
+    $('lat2').textContent = !c ? '' : c.p ? 'এই ইফেক্টে কথায় প্রায় ০.১ সেকেন্ড বাড়তি দেরি হয়। এটা মজার জন্য, আসল গলা বদল নয়।' : 'এই ইফেক্টে প্রায় কোনো বাড়তি দেরি নেই।';
+    if(!ctx) return; clearFx();
+    if(!c){ srcNode.connect(gainNode); return; }
+    let n=srcNode;
+    const add=node=>{ n.connect(node); n=node; fx.push(node); return node; };
+    const bq=(type,fr,g)=>{ const f=ctx.createBiquadFilter(); f.type=type; f.frequency.value=fr; if(g) f.gain.value=g; return add(f); };
+    if(c.p) n=pitch(n,c.p);
+    if(c.hp) bq('highpass',c.hp);
+    (c.eq||[]).forEach(([t,fr,g])=>bq(t,fr,g));
+    if(c.lp) bq('lowpass',c.lp);
+    if(c.bp){ bq('highpass',c.bp[0]); bq('lowpass',c.bp[1]); }
+    if(c.ring){ const g=ctx.createGain(); g.gain.value=0; const o=ctx.createOscillator(); o.frequency.value=c.ring; o.connect(g.gain); o.start(); fx.push(o); add(g); }
+    if(c.trem){ const g=ctx.createGain(); g.gain.value=1-c.trem[1]/2; const o=ctx.createOscillator(); o.frequency.value=c.trem[0];
+      const d=ctx.createGain(); d.gain.value=c.trem[1]/2; o.connect(d); d.connect(g.gain); o.start(); fx.push(o,d); add(g); }
+    if(c.dist){ const ws=ctx.createWaveShaper(), N=256, cur=new Float32Array(N);
+      for(let i=0;i<N;i++){ const x=i*2/N-1; cur[i]=(1+40)*x/(1+40*Math.abs(x)); } ws.curve=cur; add(ws); const q=ctx.createGain(); q.gain.value=0.6; add(q); }
+    if(c.echo){ const o=ctx.createGain(), dl=ctx.createDelay(1), fb=ctx.createGain(); dl.delayTime.value=0.22; fb.gain.value=0.38;
+      n.connect(o); n.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(o); fx.push(o,dl,fb); n=o; }
+    n.connect(gainNode);
+  }
+  document.querySelectorAll('#voices .chip').forEach(c=>c.onclick=()=>setVoice(c.dataset.v));
+
+  function release(){
+    if (stream) stream.getTracks().forEach(t=>t.stop());
+    if (ctx) ctx.close();
+  }
+
+  async function fillDevices(){
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const cc = stream.getVideoTracks()[0].getSettings().deviceId, cm = stream.getAudioTracks()[0].getSettings().deviceId;
+    const fill=(sel,kind,cur,nm)=>{ sel.innerHTML=''; devs.filter(d=>d.kind===kind).forEach((d,i)=>{
+      const o=document.createElement('option'); o.value=d.deviceId; o.textContent=d.label||(nm+' '+(i+1)); o.selected=d.deviceId===cur; sel.appendChild(o); }); };
+    fill($('camSel'),'videoinput',cc,'ক্যামেরা'); fill($('micSel'),'audioinput',cm,'মাইক');
+  }
+
+  // কন্ট্রোল দ্রুত লুকানো
+  function wake(){
+    top_.classList.remove('ui-hide'); bottom.classList.remove('ui-hide'); document.body.style.cursor='';
+    clearTimeout(hideTimer);
+    if (!sheet.hidden || !$('tvpop').hidden) return;
+    hideTimer = setTimeout(()=>{ top_.classList.add('ui-hide'); bottom.classList.add('ui-hide'); document.body.style.cursor='none'; }, HIDE_MS);
+  }
+
+  function startTimer(){
+    t0 = Date.now(); clearInterval(tickTimer);
+    tickTimer = setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000);
+      $('timer').textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }, 500);
+  }
+
+  // ================= টিভি সংযোগ ও কল =================
+  const REASONS = { declined:'টিভিতে কল কাটা হয়েছে', missed:'টিভিতে কেউ কল ধরেনি', ended:'টিভিতে কল শেষ করা হয়েছে',
+    busy:'টিভিতে আরেকটা কল চলছে', noOverlay:'টিভির অ্যাপে ওভারলে অনুমতি দেওয়া নেই', failed:'টিভিতে কল চালু করা যায়নি' };
+  function tvStatus(t, ok){ $('tvStatus').textContent = t; $('tvDot').style.background = ok ? '#1fa855' : '#ea3b3b'; }
+  function loadIp(){ try{ return localStorage.getItem('tvip')||''; }catch(e){ return ''; } }
+  function saveIp(v){ try{ localStorage.setItem('tvip', v); }catch(e){} }
+
+  function connectTv(){
+    return new Promise(res => {
+      const ip = $('tvIp').value.trim();
+      if (!ip){ tvStatus('টিভির আইপি লিখুন', false); return res(false); }
+      saveIp(ip);
+      try{ if (tvWs) { const old = tvWs; tvWs = null; old.close(); } }catch(e){}
+      let done = false; const fin = v => { if(!done){ done = true; res(v); } };
+      let w; try{ w = new WebSocket('ws://' + ip + ':8080/'); }catch(e){ tvStatus('ঠিকানা ঠিক নেই', false); return fin(false); }
+      w.binaryType = 'arraybuffer'; tvWs = w; curIp = ip; tvStatus('সংযোগ হচ্ছে...', false);
+      w.onopen = () => { tvOk = true; w.send(JSON.stringify({t:'hello', role:'laptop'})); tvStatus('টিভির সাথে সংযুক্ত', true); fin(true); };
+      w.onerror = () => { tvStatus('সংযোগ হয়নি। আইপি ও ওয়াইফাই দেখুন', false); fin(false); };
+      w.onclose = () => { if (w !== tvWs) return; tvOk = false; tvStatus('সংযোগ বিচ্ছিন্ন', false); if (callState !== 'idle') endCall('টিভির সংযোগ ছিঁড়ে গেছে', true); fin(false); };
+      w.onmessage = ev => { lastRx = Date.now(); if (typeof ev.data === 'string') { $('tvLast').textContent = 'টিভির শেষ বার্তা: ' + ev.data.slice(0,80); try{ tvMsg(JSON.parse(ev.data)); }catch(e){} } else { $('tvLast').textContent = 'টিভি থেকে অডিও আসছে'; tvAudio(ev.data); } };
+      setTimeout(() => fin(false), 4000);
+    });
+  }
+
+  function tvMsg(j){
+    if (j.t === 'tvmute'){ $('tvBadge').textContent = j.v ? 'টিভির মাইক বন্ধ' : ''; return; }
+    if (j.t !== 'state') return;
+    if (j.name && curIp){ saveTv(curIp, j.name); tvStatus('সংযুক্ত: ' + j.name, true); }
+    if (j.v === 'connected'){
+      if (callState === 'ringing'){ callState = 'connected'; connectedAt = Date.now(); clearInterval(pollTimer); startTimer(); startStreaming(); sendUi(); }
+    } else if (REASONS[j.v]) endCall(REASONS[j.v] + (j.m ? ' — ' + j.m : ''), true);
+  }
+
+  // টিভির (রিমোটের মাইকের) কথা বাজানো
+  function tvAudio(buf){
+    if (callState === 'ringing') tvMsg({ t:'state', v:'connected' });
+    if (!ctx || !playGain || callState !== 'connected' || buf.byteLength < 2) return;
+    const s16 = new Int16Array(buf.slice(0, buf.byteLength - (buf.byteLength % 2))), n = s16.length, f = new Float32Array(n);
+    let sq = 0; for (let i=0;i<n;i++){ f[i] = s16[i]/32768; sq += f[i]*f[i]; }
+    $('mT').style.width = Math.min(100, Math.sqrt(sq/n)*400) + '%';
+    const ab = ctx.createBuffer(1, n, 16000); ab.copyToChannel(f, 0);
+    const src = ctx.createBufferSource(); src.buffer = ab; src.connect(playGain);
+    const now = ctx.currentTime;
+    if (playNext < now + 0.03 || playNext > now + 0.5) playNext = now + 0.08;
+    src.start(playNext); playNext += n/16000;
+  }
+
+  // আপনার কথা টিভিতে পাঠানো (১৬ kHz, মনো, PCM16)
+  function sendMic(inp){
+    let sq = 0; for (let i=0;i<inp.length;i++) sq += inp[i]*inp[i];
+    const rms = Math.sqrt(sq/inp.length);
+    $('mL').style.width = Math.min(100, rms*400) + '%';
+    nf = rms < nf ? nf + (rms - nf)*0.3 : nf + (rms - nf)*0.002;           // ঘরের নয়েজ অনুমান: নামে দ্রুত, ওঠে ধীরে
+    const th = Math.min(0.06, Math.max(0.015, nf*3));
+    if (rms > th) hang = 6; else if (hang > 0) hang--;
+    if (!streaming || !tvWs || tvWs.readyState !== 1 || $('mic').getAttribute('aria-pressed') === 'true') return;
+    const duck = $('duck').checked;
+    if (duck && hang === 0) return;                                        // চুপ থাকলে কিছু পাঠাই না, তখন টিভির মাইক পুরো ভলিউমে
+    const r = ctx.sampleRate/16000; let out;
+    if (r === 1) out = inp;
+    else { out = []; while (rsPos < inp.length){ const i = Math.floor(rsPos), fr = rsPos - i; out.push(inp[i] + (inp[Math.min(i+1, inp.length-1)] - inp[i]) * fr); rsPos += r; } rsPos -= inp.length; }
+    const o = new Uint8Array(1 + out.length*2), dv = new DataView(o.buffer); o[0] = duck ? 2 : 3;
+    for (let i=0;i<out.length;i++){ const v = Math.max(-1, Math.min(1, out[i])); dv.setInt16(1 + i*2, v < 0 ? v*32768 : v*32767, true); }
+    tvWs.send(o);
+  }
+
+  function sendUi(){
+    if (tvWs && tvWs.readyState === 1) tvWs.send(JSON.stringify({ t:'ui', mic: $('mic').getAttribute('aria-pressed') === 'true' ? 1 : 0, cam: $('vid').getAttribute('aria-pressed') === 'true' ? 1 : 0 }));
+  }
+
+  // আপনার ছবি টিভিতে পাঠানো (JPEG, ~১৫ ফ্রেম/সেকেন্ড)
+  function startStreaming(){
+    streaming = true;
+    const W = 854, H = 480, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c2 = cv.getContext('2d');
+    clearInterval(vidTimer);
+    vidTimer = setInterval(() => {
+      if (!streaming || busyEnc || !tvWs || tvWs.readyState !== 1 || tvWs.bufferedAmount > 300000 || cam.readyState < 2) return;
+      busyEnc = true;
+      try{
+        if ($('vid').getAttribute('aria-pressed') === 'true'){ c2.filter = 'none'; c2.fillStyle = '#000'; c2.fillRect(0, 0, W, H); }
+        else {
+          const vw = cam.videoWidth, vh = cam.videoHeight, ar = W/H; let sx = 0, sy = 0, sw = vw, sh = vh;
+          if (vw/vh > ar){ sw = vh*ar; sx = (vw - sw)/2; } else { sh = vw/ar; sy = (vh - sh)/2; }
+          c2.filter = cam.style.filter || 'none';
+          c2.save(); if ($('mir').checked){ c2.translate(W, 0); c2.scale(-1, 1); }
+          c2.drawImage(cam, sx, sy, sw, sh, 0, 0, W, H); c2.restore();
+        }
+        cv.toBlob(b => {
+          if (!b){ busyEnc = false; return; }
+          b.arrayBuffer().then(ab => {
+            const o = new Uint8Array(ab.byteLength + 1); o[0] = 1; o.set(new Uint8Array(ab), 1);
+            if (tvWs && tvWs.readyState === 1 && streaming) tvWs.send(o);
+            busyEnc = false;
+          }).catch(() => { busyEnc = false; });
+        }, 'image/jpeg', 0.65);
+      }catch(e){ busyEnc = false; }
+    }, 66);
+  }
+
+  function endCall(reason, remote){
+    if (callState === 'idle') return;
+    if (!remote && tvWs && tvWs.readyState === 1){ try{ tvWs.send(JSON.stringify({t:'bye'})); }catch(e){} }
+    const wasConnected = callState === 'connected';
+    callState = 'idle'; streaming = false; clearInterval(vidTimer); clearInterval(pollTimer); $('tvBadge').textContent = '';
+    release(); clearInterval(tickTimer); clearTimeout(hideTimer);
+    cam.srcObject = null; cam.hidden = true; $('camoff').hidden = true;
+    top_.hidden = bottom.hidden = sheet.hidden = $('tvpop').hidden = true;
+    $('endDur').textContent = wasConnected ? $('timer').textContent : '';
+    $('endReason').textContent = reason || '';
+    $('ended').hidden = false; $('timer').textContent = '00:00';
+    ['mic','vid'].forEach(i => $(i).setAttribute('aria-pressed','false'));
+    document.body.style.cursor = '';
+  }
+
+  $('go').onclick = async () => {
+    if (!tvOk){
+      const ok = await connectTv();
+      if (!ok){ $('tvpop').hidden = false; say('আগে টিভির সাথে সংযোগ করুন'); return; }
+    }
+    try{
+      await open();
+      $('start').hidden = true; $('idle').hidden = true; $('ended').hidden = true; top_.hidden = false; bottom.hidden = false;
+      callState = 'ringing'; nf = 0.01; hang = 0; $('timer').textContent = 'টিভিতে রিং হচ্ছে...';
+      tvWs.send(JSON.stringify({t:'ring', name: $('callName').value.trim() || 'ল্যাপটপ'}));
+      clearInterval(pollTimer);
+      pollTimer = setInterval(() => { if (callState === 'ringing' && tvWs && tvWs.readyState === 1) tvWs.send(JSON.stringify({t:'status'})); }, 1000);
+      wake();
+    }catch(e){
+      say(e.name==='NotAllowedError' ? 'ক্যামেরা/মাইকের অনুমতি দিন (ঠিকানার বারের ক্যামেরা আইকন → Allow)।'
+        : e.name==='NotFoundError' ? 'ক্যামেরা বা মাইক পাওয়া যায়নি।' : 'চালু করা যায়নি: '+e.message);
+    }
+  };
+
+  $('end').onclick = () => endCall('আপনি কল শেষ করেছেন', false);
+  $('tvOpen').onclick = () => { $('tvpop').hidden = !$('tvpop').hidden; };
+  $('tvConn').onclick = () => connectTv();
+  function loadTvs(){ try{ return JSON.parse(localStorage.getItem('tvs') || '[]'); }catch(e){ return []; } }
+  function saveTv(ip, name){
+    if (!ip) return;
+    const cur = loadTvs(); if (cur.some(x => x.ip === ip && x.name === name)) return;
+    const a = [{ ip, name: name || ip }].concat(cur.filter(x => x.ip !== ip)).slice(0, 8);
+    try{ localStorage.setItem('tvs', JSON.stringify(a)); }catch(e){}
+    renderTvs();
+  }
+  function renderTvs(){
+    const box = $('tvList'); box.innerHTML = '';
+    loadTvs().forEach(t => { const b = document.createElement('button'); b.textContent = t.name + '  (' + t.ip + ')'; b.onclick = () => { $('tvIp').value = t.ip; connectTv(); }; box.appendChild(b); });
+  }
+  async function scanTvs(){
+    const ip = $('tvIp').value.trim() || (loadTvs()[0] || {}).ip || '', m = ip.match(/^(\d+\.\d+\.\d+)\./);
+    if (!m){ say('খোঁজার জন্য আগে একটা আইপি লিখুন, যেমন 192.168.0.5 (নেটওয়ার্কের প্রথম তিন অংশ ঠিক থাকলেই হবে)'); return; }
+    $('tvScan').textContent = 'খোঁজা হচ্ছে...'; $('tvScan').disabled = true;
+    const probe = host => new Promise(res => {
+      let w, to = setTimeout(() => { try{ w.close(); }catch(e){} res(null); }, 1800);
+      try{ w = new WebSocket('ws://' + host + ':8080/'); }catch(e){ clearTimeout(to); return res(null); }
+      w.onopen = () => { try{ w.send(JSON.stringify({ t:'hello', role:'probe' })); }catch(e){} };
+      w.onmessage = ev => { try{ const j = JSON.parse(ev.data); if (j.t === 'state'){ clearTimeout(to); try{ w.close(); }catch(e){} res({ ip: host, name: j.name || host }); } }catch(e){} };
+      w.onerror = () => { clearTimeout(to); res(null); };
+    });
+    let n = 0;
+    for (let i = 1; i < 255; i += 50){
+      const batch = []; for (let k = i; k < Math.min(i + 50, 255); k++) batch.push(probe(m[1] + '.' + k));
+      (await Promise.all(batch)).forEach(r => { if (r){ saveTv(r.ip, r.name); n++; } });
+    }
+    $('tvScan').textContent = 'নেটওয়ার্কে টিভি খুঁজুন'; $('tvScan').disabled = false;
+    say(n ? n + 'টা টিভি পাওয়া গেছে, তালিকা থেকে বাছুন' : 'কোনো টিভি পাওয়া যায়নি। টিভিতে TV Call অ্যাপ চালু আছে কিনা দেখুন');
+  }
+  $('tvScan').onclick = scanTvs;
+  renderTvs();
+  setInterval(() => {
+    if (tvWs && tvWs.readyState === 1){
+      try{ tvWs.send('{"t":"ping"}'); }catch(e){}
+      if (callState === 'idle' && lastRx && Date.now() - lastRx > 30000){ try{ tvWs.close(); }catch(e){} }
+    }
+  }, 10000);
+  $('tvIp').value = loadIp();
+  if ($('tvIp').value) connectTv();
+  setInterval(() => { if ($('tvIp').value.trim() && callState === 'idle' && (!tvWs || tvWs.readyState > 1)) connectTv(); }, 6000);
+
+  $('again').onclick = () => { $('ended').hidden = true; $('go').onclick(); };
+  $('closeEnd').onclick = () => { $('ended').hidden = true; $('idle').hidden = false; };
+  const backToStart = () => { $('idle').hidden = true; $('start').hidden = false; };
+  $('idle').onclick = backToStart;
+  document.addEventListener('keydown', e => { if(!$('idle').hidden && (e.key==='Enter'||e.key===' ')) backToStart(); });
+  $('mic').onclick = e => { const b=e.currentTarget, off=b.getAttribute('aria-pressed')!=='true';
+    stream.getAudioTracks().forEach(t=>t.enabled=!off); b.setAttribute('aria-pressed',off); sendUi(); };
+  $('vid').onclick = e => { const b=e.currentTarget, off=b.getAttribute('aria-pressed')!=='true';
+    stream.getVideoTracks().forEach(t=>t.enabled=!off); b.setAttribute('aria-pressed',off); $('camoff').hidden=!off; cam.hidden=off; sendUi(); };
+
+  $('tvbtn').onclick = () => { $('tvpop').hidden = !$('tvpop').hidden; wake(); };
+  $('tvclose').onclick = () => $('tvpop').hidden = true;
+  document.addEventListener('pointerdown', e => {
+    if (!sheet.hidden && !sheet.contains(e.target) && !$('more').contains(e.target)) { sheet.hidden = true; wake(); }
+    if (!$('tvpop').hidden && !$('tvpop').contains(e.target) && !$('tvbtn').contains(e.target) && !$('tvOpen').contains(e.target)) { $('tvpop').hidden = true; wake(); }
+  });
+  $('more').onclick = () => { sheet.hidden=false; wake(); };
+  $('close').onclick = () => { sheet.hidden=true; wake(); };
+  $('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  $('gain').oninput = e => playGain && (playGain.gain.value=parseFloat(e.target.value));
+  $('mir').onchange = e => cam.classList.toggle('mirror', e.target.checked);
+  $('fit').onchange = e => cam.classList.toggle('contain', e.target.checked);
+  $('camSel').onchange = () => switchCam($('camSel').value).catch(e=>say(e.message));
+  $('micSel').onchange = () => switchMic($('micSel').value).catch(e=>say(e.message));
+  ['ec','ns','agc'].forEach(i => $(i).onchange = applyProc);
+  document.querySelectorAll('#filters .chip').forEach(c => c.onclick = () => {
+    cam.style.filter = c.dataset.f;
+    document.querySelectorAll('#filters .chip').forEach(x => x.setAttribute('aria-pressed', x===c));
+  });
+  // কল চলাকালীন যেকোনো খালি জায়গায় দুবার ক্লিক = ফুল স্ক্রিন
+  document.addEventListener('dblclick', e => {
+    if (bottom.hidden || e.target.closest('#bottom,#sheet,#tvpop,#top button')) return;
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+
+
+  // সেটিংস ট্যাব
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x===b));
+    document.querySelectorAll('.pane').forEach(p => p.hidden = p.dataset.p !== b.dataset.t);
+  });
+  // ফিল্টারের ছোট প্রিভিউ
+  document.querySelectorAll('#filters .chip').forEach(c => { const i=document.createElement('i'); i.className='sw'; i.style.filter=c.dataset.f; c.prepend(i); });
+
+  // রিং লাইট: স্ক্রিনের চারপাশে আলো, ক্যামেরার ছবি ভেতরে ছোট হয়
+  let ringRGB = '255,255,255';
+  function applyRing(){
+    const root = document.documentElement;
+    if (!$('ringOn').checked){ root.style.setProperty('--ring','0px'); root.style.background=''; document.body.style.background=''; return; }
+    const k = $('ringB').value/100, col = 'rgb(' + ringRGB.split(',').map(n=>Math.round(n*k)).join(',') + ')';
+    root.style.setProperty('--ring', $('ringW').value + 'vmin'); root.style.background = col; document.body.style.background = col;
+  }
+  ['ringOn','ringW','ringB'].forEach(i => { $(i).addEventListener('input',applyRing); $(i).addEventListener('change',applyRing); });
+  document.querySelectorAll('#ringC .chip').forEach(c => c.onclick = () => {
+    ringRGB = c.dataset.c; document.querySelectorAll('#ringC .chip').forEach(x => x.setAttribute('aria-pressed', x===c)); applyRing();
+  });
+
+  ['mousemove','touchstart','pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ if(!bottom.hidden) wake(); }));
+  document.addEventListener('keydown',e=>{ if(bottom.hidden) return;
+    if(e.key==='m'||e.key==='M') $('mic').click(); if(e.key==='f'||e.key==='F') $('fs').click();
+    if(e.key==='l'||e.key==='L'){ $('ringOn').checked=!$('ringOn').checked; applyRing(); } });
+})();
+</script>
+</body>
+</html>
